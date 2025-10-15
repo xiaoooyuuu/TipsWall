@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>软件工程新生问答墙</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <script>
+        // 配置Tailwind自定义颜色和字体
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#FF7A00',
+                        secondary: '#FFF8F0',
+                        dark: '#333333',
+                        light: '#FFFFFF',
+                        'primary-light': '#FFE8D6',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .text-shadow {
+                text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            }
+            .card-hover {
+                transition: all 0.3s ease;
+            }
+            .card-hover:hover {
+                transform: translateY(-5px);
+                box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            }
+            .nav-active {
+                @apply border-b-2 border-primary text-primary font-medium;
+            }
+            .fade-in {
+                animation: fadeIn 0.5s ease-in;
+            }
+            .toast-notification {
+                animation: fadeIn 0.3s, fadeOut 0.3s 2.7s;
+            }
+            @keyframes fadeIn {
+                from { opacity: 0; }
+                to { opacity: 1; }
+            }
+            @keyframes fadeOut {
+                from { opacity: 1; }
+                to { opacity: 0; }
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-gray-50 font-sans text-dark">
+    <!-- 顶部区域 -->
+    <header class="bg-white shadow-sm sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-4 flex flex-col md:flex-row items-center justify-between">
+            <!-- Logo位置 -->
+            <div class="mb-4 md:mb-0">
+                <img src="logo.png" alt="软件工程新生问答墙Logo" class="w-[285px] h-[54px] object-contain rounded-md">
+            </div>
+
+            <!-- 标题 -->
+            <div class="text-center md:text-right">
+                <h1 class="text-[clamp(1.8rem,5vw,2.5rem)] font-bold text-primary text-shadow">
+                    新生困惑墙
+                </h1>
+                <p class="text-gray-600 mt-1 italic">专属于软件新生的「经验灯塔」——让每一行代码，都有前人的光为你点亮</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- 导航栏 -->
+    <nav class="bg-white border-b border-gray-200 sticky top-[122px] z-40">
+        <div class="container mx-auto px-4">
+            <div class="flex overflow-x-auto md:overflow-visible md:justify-center">
+                <button id="nav-study" class="nav-active px-6 py-4 whitespace-nowrap focus:outline-none"
+                    data-category="study">
+                    <i class="fa fa-book mr-2"></i>学习
+                </button>
+                <button id="nav-life" class="px-6 py-4 whitespace-nowrap focus:outline-none" data-category="life">
+                    <i class="fa fa-home mr-2"></i>生活
+                </button>
+                <button id="nav-friend" class="px-6 py-4 whitespace-nowrap focus:outline-none" data-category="friend">
+                    <i class="fa fa-users mr-2"></i>交友
+                </button>
+                <button id="nav-experience" class="px-6 py-4 whitespace-nowrap focus:outline-none"
+                    data-category="experience">
+                    <i class="fa fa-lightbulb-o mr-2"></i>老生经验
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 通知提示框 -->
+    <div id="toast"
+        class="fixed top-20 right-4 bg-green-500 text-white px-4 py-2 rounded-md shadow-lg z-50 hidden toast-notification flex items-center">
+        <i class="fa fa-check-circle mr-2"></i>
+        <span id="toast-message"></span>
+    </div>
+
+    <!-- 主要内容区 -->
+    <main class="container mx-auto px-4 py-8">
+        <!-- 排序和管理区域 -->
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+            <div class="flex items-center space-x-4">
+                <span class="text-gray-600">排序方式:</span>
+                <button id="sort-hot" class="bg-primary text-white px-4 py-2 rounded-md hover:bg-primary/90 transition">
+                    <i class="fa fa-fire mr-1"></i>热度排行
+                </button>
+                <button id="sort-time"
+                    class="bg-gray-200 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-300 transition">
+                    <i class="fa fa-clock-o mr-1"></i>时间排行
+                </button>
+            </div>
+
+            <div class="flex items-center space-x-4 w-full md:w-auto">
+                <button id="admin-toggle" class="text-gray-600 hover:text-primary transition flex items-center">
+                    <i class="fa fa-cog mr-1"></i>管理员模式
+                </button>
+                <div id="admin-login" class="hidden">
+                    <input type="password" id="admin-key" placeholder="输入管理员密码"
+                        class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary/50">
+                    <button id="admin-login-btn"
+                        class="ml-2 bg-primary text-white px-3 py-2 rounded-md hover:bg-primary/90 transition">登录</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- 左侧：问题提交区 -->
+            <div class="lg:col-span-1">
+                <div class="bg-white rounded-xl shadow-md p-6 mb-8">
+                    <h2 id="question-form-title" class="text-xl font-bold mb-4 text-primary">
+                        <i class="fa fa-question-circle mr-2"></i>提出你的问题
+                    </h2>
+
+                    <form id="question-form" class="space-y-4">
+                        <input type="hidden" id="current-category" value="study">
+                        <input type="hidden" id="is-experience" value="false">
+
+                        <div>
+                            <label for="question-content"
+                                class="block text-sm font-medium text-gray-700 mb-1">问题内容</label>
+                            <textarea id="question-content" rows="4"
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 resize-none"
+                                placeholder="请输入你的问题..."></textarea>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">上传图片（可选）</label>
+                            <div class="flex items-center">
+                                <input type="file" id="question-image" accept="image/*" class="hidden"
+                                    onchange="previewImage(event, 'question-preview')">
+                                <label for="question-image"
+                                    class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-md cursor-pointer transition flex items-center">
+                                    <i class="fa fa-upload mr-2"></i>选择图片
+                                </label>
+                            </div>
+                            <div id="question-preview" class="mt-2 max-w-full max-h-48 hidden">
+                                <img src="" alt="预览图"
+                                    class="max-w-full max-h-48 object-contain rounded-md border border-gray-200">
+                            </div>
+                        </div>
+
+                        <button type="submit" id="submit-question"
+                            class="w-full bg-primary hover:bg-primary/90 text-white font-medium py-3 px-4 rounded-lg transition flex items-center justify-center">
+                            <i class="fa fa-paper-plane mr-2"></i>提交
+                        </button>
+                    </form>
+                </div>
+
+                <!-- 词云区域 -->
+                <div class="bg-white rounded-xl shadow-md p-6">
+                    <h2 class="text-xl font-bold mb-4 text-primary">
+                        <i class="fa fa-cloud mr-2"></i>热门话题
+                    </h2>
+                    <div id="word-cloud"
+                        class="h-64 flex flex-wrap items-center justify-center gap-2 p-4 bg-secondary rounded-lg">
+                        <!-- 词云将通过JS动态生成 -->
+                        <div class="text-gray-400">暂无数据</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：问题列表区 -->
+            <div class="lg:col-span-2">
+                <div id="questions-container" class="space-y-6">
+                    <!-- 问题卡片将通过JS动态生成 -->
+                    <div class="text-center py-12 text-gray-500">
+                        <i class="fa fa-comment-o text-4xl mb-4 opacity-30"></i>
+                        <p>还没有相关问题，快来提出第一个问题吧！</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="bg-dark text-white mt-16 py-8">
+        <div class="container mx-auto px-4">
+            <div class="text-center">
+                <p>© 2023 软件工程新生问答墙 | 设计与开发</p>
+                <p class="text-gray-400 text-sm mt-2">本项目由软件工程2024级一班团支部主办</p>
+                <p class="text-gray-500 text-xs mt-4">所有内容存储在本地浏览器中，刷新页面不会丢失</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- 回答模态框 -->
+    <div id="answer-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-auto">
+            <div class="p-6 border-b border-gray-200">
+                <h3 class="text-xl font-bold text-primary">
+                    <i class="fa fa-reply mr-2"></i>回答问题
+                </h3>
+            </div>
+            <div class="p-6">
+                <form id="answer-form" class="space-y-4">
+                    <input type="hidden" id="answer-question-id">
+
+                    <div>
+                        <label for="answer-content" class="block text-sm font-medium text-gray-700 mb-1">回答内容</label>
+                        <textarea id="answer-content" rows="4"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 resize-none"
+                            placeholder="请输入你的回答..."></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">上传图片（可选）</label>
+                        <div class="flex items-center">
+                            <input type="file" id="answer-image" accept="image/*" class="hidden"
+                                onchange="previewImage(event, 'answer-preview')">
+                            <label for="answer-image"
+                                class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-md cursor-pointer transition flex items-center">
+                                <i class="fa fa-upload mr-2"></i>选择图片
+                            </label>
+                        </div>
+                        <div id="answer-preview" class="mt-2 max-w-full max-h-48 hidden">
+                            <img src="" alt="预览图"
+                                class="max-w-full max-h-48 object-contain rounded-md border border-gray-200">
+                        </div>
+                    </div>
+
+                    <div class="flex space-x-4 pt-4">
+                        <button type="button" id="close-answer-modal"
+                            class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium py-3 px-4 rounded-lg transition">
+                            取消
+                        </button>
+                        <button type="submit"
+                            class="flex-1 bg-primary hover:bg-primary/90 text-white font-medium py-3 px-4 rounded-lg transition">
+                            <i class="fa fa-check mr-2"></i>提交回答
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let currentCategory = 'study';
+        let currentSort = 'hot'; // 'hot' 或 'time'
+        let isAdmin = false;
+        const ADMIN_KEY = 'ybtzb999'; // 管理员密码
+
+        // DOM 加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function () {
+            // 初始化导航事件
+            initNavEvents();
+
+            // 初始化排序事件
+            initSortEvents();
+
+            // 初始化管理员功能
+            initAdminFunctions();
+
+            // 初始化表单提交事件
+            initFormSubmissions();
+
+            // 初始化回答模态框事件
+            initAnswerModalEvents();
+
+            // 加载并显示问题
+            loadAndDisplayQuestions();
+
+            // 生成词云
+            generateWordCloud();
+        });
+
+        // 显示通知提示
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toast-message');
+
+            toastMessage.textContent = message;
+            toast.classList.remove('hidden');
+
+            // 3秒后自动隐藏
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+        // 初始化导航事件
+        function initNavEvents() {
+            const navButtons = document.querySelectorAll('nav button');
+
+            navButtons.forEach(button => {
+                button.addEventListener('click', function () {
+                    // 移除所有导航按钮的活跃状态
+                    navButtons.forEach(btn => btn.classList.remove('nav-active'));
+
+                    // 添加当前导航按钮的活跃状态
+                    this.classList.add('nav-active');
+
+                    // 更新当前分类
+                    currentCategory = this.getAttribute('data-category');
+                    document.getElementById('current-category').value = currentCategory;
+
+                    // 更新表单标题
+                    const formTitle = document.getElementById('question-form-title');
+                    if (currentCategory === 'experience') {
+                        formTitle.innerHTML = '<i class="fa fa-lightbulb-o mr-2"></i>分享你的经验';
+                        document.getElementById('is-experience').value = 'true';
+                    } else {
+                        formTitle.innerHTML = '<i class="fa fa-question-circle mr-2"></i>提出你的问题';
+                        document.getElementById('is-experience').value = 'false';
+                    }
+
+                    // 重新加载问题
+                    loadAndDisplayQuestions();
+                });
+            });
+        }
+
+        // 初始化排序事件
+        function initSortEvents() {
+            const sortHotBtn = document.getElementById('sort-hot');
+            const sortTimeBtn = document.getElementById('sort-time');
+
+            sortHotBtn.addEventListener('click', function () {
+                currentSort = 'hot';
+                sortHotBtn.classList.remove('bg-gray-200', 'text-gray-700');
+                sortHotBtn.classList.add('bg-primary', 'text-white');
+                sortTimeBtn.classList.remove('bg-primary', 'text-white');
+                sortTimeBtn.classList.add('bg-gray-200', 'text-gray-700');
+                loadAndDisplayQuestions();
+            });
+
+            sortTimeBtn.addEventListener('click', function () {
+                currentSort = 'time';
+                sortTimeBtn.classList.remove('bg-gray-200', 'text-gray-700');
+                sortTimeBtn.classList.add('bg-primary', 'text-white');
+                sortHotBtn.classList.remove('bg-primary', 'text-white');
+                sortHotBtn.classList.add('bg-gray-200', 'text-gray-700');
+                loadAndDisplayQuestions();
+            });
+        }
+
+        // 初始化管理员功能
+        function initAdminFunctions() {
+            const adminToggle = document.getElementById('admin-toggle');
+            const adminLogin = document.getElementById('admin-login');
+            const adminLoginBtn = document.getElementById('admin-login-btn');
+            const adminKeyInput = document.getElementById('admin-key');
+
+            adminToggle.addEventListener('click', function () {
+                if (isAdmin) {
+                    // 退出管理员模式
+                    isAdmin = false;
+                    adminToggle.innerHTML = '<i class="fa fa-cog mr-1"></i>管理员模式';
+                    adminLogin.classList.add('hidden');
+                    loadAndDisplayQuestions(); // 刷新问题列表，隐藏删除按钮
+                } else {
+                    // 显示登录框
+                    adminLogin.classList.remove('hidden');
+                    adminKeyInput.focus();
+                }
+            });
+
+            adminLoginBtn.addEventListener('click', function () {
+                if (adminKeyInput.value === ADMIN_KEY) {
+                    isAdmin = true;
+                    adminToggle.innerHTML = '<i class="fa fa-user-secret mr-1"></i>已进入管理员模式';
+                    adminLogin.classList.add('hidden');
+                    adminKeyInput.value = '';
+                    loadAndDisplayQuestions(); // 刷新问题列表，显示删除按钮
+                    showToast('管理员登录成功');
+                } else {
+                    showToast('管理员密码不正确');
+                    adminKeyInput.value = '';
+                    adminKeyInput.focus();
+                }
+            });
+
+            // 按Enter键登录
+            adminKeyInput.addEventListener('keypress', function (e) {
+                if (e.key === 'Enter') {
+                    adminLoginBtn.click();
+                }
+            });
+        }
+
+        // 初始化表单提交事件
+        function initFormSubmissions() {
+            // 问题表单提交
+            document.getElementById('question-form').addEventListener('submit', function (e) {
+                e.preventDefault();
+
+                const content = document.getElementById('question-content').value.trim();
+                const category = document.getElementById('current-category').value;
+                const isExperience = document.getElementById('is-experience').value === 'true';
+                const imagePreview = document.getElementById('question-preview');
+                let imageData = null;
+
+                if (imagePreview.classList.contains('hidden') === false) {
+                    imageData = imagePreview.querySelector('img').src;
+                }
+
+                if (!content) {
+                    showToast('请输入内容');
+                    return;
+                }
+
+                // 创建新问题
+                const newQuestion = {
+                    id: 'q_' + Date.now(),
+                    category: category,
+                    content: content,
+                    image: imageData,
+                    timestamp: new Date().toISOString(),
+                    answers: [],
+                    isSeniorExperience: isExperience
+                };
+
+                // 保存到localStorage
+                saveQuestion(newQuestion);
+
+                // 重置表单
+                this.reset();
+                imagePreview.classList.add('hidden');
+                imagePreview.querySelector('img').src = '';
+
+                // 重新加载问题
+                loadAndDisplayQuestions();
+
+                // 更新词云
+                generateWordCloud();
+
+                // 显示成功提示
+                showToast(isExperience ? '经验分享成功' : '问题提交成功');
+            });
+        }
+
+        // 初始化回答模态框事件
+        function initAnswerModalEvents() {
+            const closeBtn = document.getElementById('close-answer-modal');
+            const answerModal = document.getElementById('answer-modal');
+            const answerForm = document.getElementById('answer-form');
+
+            // 关闭模态框
+            closeBtn.addEventListener('click', function () {
+                answerModal.classList.add('hidden');
+                answerForm.reset();
+                document.getElementById('answer-preview').classList.add('hidden');
+                document.getElementById('answer-preview').querySelector('img').src = '';
+            });
+
+            // 点击模态框外部关闭
+            answerModal.addEventListener('click', function (e) {
+                if (e.target === answerModal) {
+                    closeBtn.click();
+                }
+            });
+
+            // 提交回答
+            answerForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+
+                const questionId = document.getElementById('answer-question-id').value;
+                const content = document.getElementById('answer-content').value.trim();
+                const imagePreview = document.getElementById('answer-preview');
+                let imageData = null;
+
+                if (imagePreview.classList.contains('hidden') === false) {
+                    imageData = imagePreview.querySelector('img').src;
+                }
+
+                if (!content) {
+                    showToast('请输入回答内容');
+                    return;
+                }
+
+                // 创建新回答
+                const newAnswer = {
+                    id: 'a_' + Date.now(),
+                    content: content,
+                    image: imageData,
+                    timestamp: new Date().toISOString(),
+                    isSenior: currentCategory === 'experience' ? false : true // 老生经验区的回答不是老生经验
+                };
+
+                // 保存回答
+                saveAnswer(questionId, newAnswer);
+
+                // 关闭模态框并重置表单
+                closeBtn.click();
+
+                // 重新加载问题
+                loadAndDisplayQuestions();
+
+                // 更新词云
+                generateWordCloud();
+
+                // 显示成功提示
+                showToast('回答提交成功');
+            });
+        }
+
+        // 预览图片
+        function previewImage(event, previewId) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const preview = document.getElementById(previewId);
+                preview.querySelector('img').src = e.target.result;
+                preview.classList.remove('hidden');
+            }
+            reader.readAsDataURL(file);
+        }
+
+        // 从localStorage获取所有问题
+        function getQuestions() {
+            const questions = localStorage.getItem('se_qa_questions');
+            return questions ? JSON.parse(questions) : [];
+        }
+
+        // 保存问题到localStorage
+        function saveQuestion(question) {
+            const questions = getQuestions();
+            questions.push(question);
+            localStorage.setItem('se_qa_questions', JSON.stringify(questions));
+        }
+
+        // 更新问题
+        function updateQuestion(updatedQuestion) {
+            let questions = getQuestions();
+            questions = questions.map(q => q.id === updatedQuestion.id ? updatedQuestion : q);
+            localStorage.setItem('se_qa_questions', JSON.stringify(questions));
+        }
+
+        // 删除问题
+        function deleteQuestion(questionId) {
+            if (!confirm('确定要删除这个内容吗？')) return false;
+
+            let questions = getQuestions();
+            questions = questions.filter(q => q.id !== questionId);
+            localStorage.setItem('se_qa_questions', JSON.stringify(questions));
+
+            loadAndDisplayQuestions();
+            generateWordCloud();
+            showToast('内容已删除');
+            return true;
+        }
+
+        // 保存回答
+        function saveAnswer(questionId, answer) {
+            const questions = getQuestions();
+            const updatedQuestions = questions.map(question => {
+                if (question.id === questionId) {
+                    question.answers.push(answer);
+                }
+                return question;
+            });
+
+            localStorage.setItem('se_qa_questions', JSON.stringify(updatedQuestions));
+        }
+
+        // 加载并显示问题
+        function loadAndDisplayQuestions() {
+            const questionsContainer = document.getElementById('questions-container');
+            let questions = getQuestions();
+
+            // 过滤当前分类的问题
+            questions = questions.filter(question => question.category === currentCategory);
+
+            // 排序
+            if (currentSort === 'hot') {
+                // 按回答数量倒序
+                questions.sort((a, b) => b.answers.length - a.answers.length);
+            } else {
+                // 按时间倒序
+                questions.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+            }
+
+            // 清空容器
+            questionsContainer.innerHTML = '';
+
+            // 如果没有问题
+            if (questions.length === 0) {
+                questionsContainer.innerHTML = `
+                    <div class="text-center py-12 text-gray-500">
+                        <i class="fa fa-comment-o text-4xl mb-4 opacity-30"></i>
+                        <p>还没有相关${currentCategory === 'experience' ? '经验分享' : '问题'}，快来${currentCategory === 'experience' ? '分享' : '提问'}吧！</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // 显示问题
+            questions.forEach(question => {
+                const questionCard = createQuestionCard(question);
+                questionsContainer.appendChild(questionCard);
+            });
+        }
+
+        // 创建问题卡片
+        function createQuestionCard(question) {
+            const card = document.createElement('div');
+            card.className = 'bg-white rounded-xl shadow-md overflow-hidden card-hover fade-in';
+            card.setAttribute('data-id', question.id);
+
+            // 格式化时间
+            const formattedTime = formatDate(question.timestamp);
+
+            // 问题内容
+            let questionContent = `
+                <div class="p-6 border-b border-gray-100">
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="flex items-center">
+                            <span class="bg-primary-light text-primary text-xs px-2 py-1 rounded-full">
+                                ${question.isSeniorExperience ? '老生经验' : '提问'}
+                            </span>
+                            <span class="text-gray-500 text-sm ml-3">${formattedTime}</span>
+                        </div>
+                        ${isAdmin ? `
+                            <button class="delete-question text-gray-400 hover:text-red-500 transition" data-id="${question.id}">
+                                <i class="fa fa-trash"></i>
+                            </button>
+                        ` : ''}
+                    </div>
+                    
+                    <p class="text-gray-800 mb-4">${question.content}</p>
+                    
+                    ${question.image ? `
+                        <div class="mb-4">
+                            <img src="${question.image}" alt="问题图片" class="max-w-full rounded-md border border-gray-200">
+                        </div>
+                    ` : ''}
+                    
+                    <div class="flex justify-between items-center">
+                        <div class="flex items-center text-gray-500">
+                            <i class="fa fa-comment mr-1"></i>
+                            <span>${question.answers.length} 个回答</span>
+                        </div>
+                        
+                        ${!question.isSeniorExperience ? `
+                            <button class="answer-btn bg-primary/10 hover:bg-primary/20 text-primary px-4 py-2 rounded-md transition text-sm flex items-center" data-id="${question.id}">
+                                <i class="fa fa-reply mr-1"></i> 回答
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+
+            // 回答列表
+            let answersContent = '<div class="p-4 bg-gray-50">';
+
+            if (question.answers.length === 0) {
+                answersContent += `
+                    <div class="text-center py-4 text-gray-500 text-sm">
+                        还没有回答，快来成为第一个回答的人吧！
+                    </div>
+                `;
+            } else {
+                question.answers.forEach(answer => {
+                    const answerTime = formatDate(answer.timestamp);
+                    answersContent += `
+                        <div class="mb-4 pb-4 border-b border-gray-100 last:border-0 last:mb-0 last:pb-0">
+                            <div class="flex justify-between items-center mb-2">
+                                <div class="flex items-center">
+                                    <span class="bg-primary/20 text-primary text-xs px-2 py-1 rounded-full">
+                                        ${answer.isSenior ? '老生回答' : '回答'}
+                                    </span>
+                                    <span class="text-gray-500 text-sm ml-3">${answerTime}</span>
+                                </div>
+                                ${isAdmin ? `
+                                    <button class="delete-answer text-gray-400 hover:text-red-500 transition" data-qid="${question.id}" data-aid="${answer.id}">
+                                        <i class="fa fa-trash"></i>
+                                    </button>
+                                ` : ''}
+                            </div>
+                            
+                            <p class="text-gray-800 mb-2">${answer.content}</p>
+                            
+                            ${answer.image ? `
+                                <div>
+                                    <img src="${answer.image}" alt="回答图片" class="max-w-full rounded-md border border-gray-200">
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                });
+            }
+
+            answersContent += '</div>';
+
+            // 组合内容
+            card.innerHTML = questionContent + answersContent;
+
+            // 添加回答按钮事件
+            if (!question.isSeniorExperience) {
+                const answerBtn = card.querySelector('.answer-btn');
+                answerBtn.addEventListener('click', function () {
+                    const questionId = this.getAttribute('data-id');
+                    document.getElementById('answer-question-id').value = questionId;
+                    document.getElementById('answer-modal').classList.remove('hidden');
+                    document.getElementById('answer-content').focus();
+                });
+            }
+
+            // 添加删除问题按钮事件
+            if (isAdmin) {
+                const deleteQuestionBtn = card.querySelector('.delete-question');
+                deleteQuestionBtn.addEventListener('click', function () {
+                    const questionId = this.getAttribute('data-id');
+                    deleteQuestion(questionId);
+                });
+
+                // 添加删除回答按钮事件
+                const deleteAnswerBtns = card.querySelectorAll('.delete-answer');
+                deleteAnswerBtns.forEach(btn => {
+                    btn.addEventListener('click', function () {
+                        const questionId = this.getAttribute('data-qid');
+                        const answerId = this.getAttribute('data-aid');
+                        deleteAnswer(questionId, answerId);
+                    });
+                });
+            }
+
+            return card;
+        }
+
+        // 删除回答
+        function deleteAnswer(questionId, answerId) {
+            if (!confirm('确定要删除这个回答吗？')) return;
+
+            let questions = getQuestions();
+            questions = questions.map(question => {
+                if (question.id === questionId) {
+                    question.answers = question.answers.filter(answer => answer.id !== answerId);
+                }
+                return question;
+            });
+
+            localStorage.setItem('se_qa_questions', JSON.stringify(questions));
+            loadAndDisplayQuestions();
+            generateWordCloud();
+            showToast('回答已删除');
+        }
+
+        // 格式化日期
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            const now = new Date();
+            const diffMs = now - date;
+            const diffMins = Math.floor(diffMs / (1000 * 60));
+            const diffHours = Math.floor(diffMins / 60);
+            const diffDays = Math.floor(diffHours / 24);
+
+            if (diffMins < 1) {
+                return '刚刚';
+            } else if (diffMins < 60) {
+                return `${diffMins}分钟前`;
+            } else if (diffHours < 24) {
+                return `${diffHours}小时前`;
+            } else if (diffDays < 30) {
+                return `${diffDays}天前`;
+            } else {
+                return `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')}`;
+            }
+        }
+
+        // 生成词云
+        function generateWordCloud() {
+            const wordCloudContainer = document.getElementById('word-cloud');
+            const questions = getQuestions();
+
+            // 提取关键词（简单处理，实际应用可能需要更复杂的分词）
+            const wordCounts = {};
+
+            questions.forEach(question => {
+                // 处理问题内容
+                processTextForWordCloud(question.content, wordCounts);
+
+                // 处理回答内容
+                question.answers.forEach(answer => {
+                    processTextForWordCloud(answer.content, wordCounts);
+                });
+            });
+
+            // 清空词云容器
+            wordCloudContainer.innerHTML = '';
+
+            // 如果没有关键词
+            if (Object.keys(wordCounts).length === 0) {
+                wordCloudContainer.innerHTML = '<div class="text-gray-400">暂无数据</div>';
+                return;
+            }
+
+            // 转换为数组并排序
+            let words = Object.entries(wordCounts);
+            words.sort((a, b) => b[1] - a[1]);
+
+            // 取前20个词
+            words = words.slice(0, 20);
+
+            // 生成词云元素
+            words.forEach(([word, count]) => {
+                // 根据出现次数确定字体大小
+                const fontSize = 12 + Math.min(count * 2, 24); // 12px 到 36px
+                const opacity = 0.5 + Math.min(count * 0.1, 0.5); // 0.5 到 1.0
+
+                const wordElement = document.createElement('span');
+                wordElement.textContent = word;
+                wordElement.className = 'cursor-pointer hover:text-primary transition';
+                wordElement.style.fontSize = `${fontSize}px`;
+                wordElement.style.opacity = opacity;
+                wordElement.style.margin = '0 5px';
+
+                wordCloudContainer.appendChild(wordElement);
+            });
+        }
+
+        // 处理文本提取关键词
+        function processTextForWordCloud(text, wordCounts) {
+            // 简单的文本处理，提取可能的关键词
+            if (!text) return;
+
+            // 移除特殊字符和数字
+            let processed = text.replace(/[^a-zA-Z\u4e00-\u9fa5]/g, ' ');
+
+            // 分割为单词
+            const words = processed.split(/\s+/).filter(word => {
+                // 过滤太短的词和常见无意义词
+                return word.length >= 2 && !['的', '了', '是', '在', '有', '和', '就', '我', '也', '都', '一个', '可以', '这个', '什么', '怎么', '哪里', '吗', '呢'].includes(word);
+            });
+
+            // 统计词频
+            words.forEach(word => {
+                wordCounts[word] = (wordCounts[word] || 0) + 1;
+            });
+        }
+    </script>
+</body>
+
+</html>
